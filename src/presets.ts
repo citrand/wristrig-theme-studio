@@ -1,4 +1,4 @@
-import { ThemeManifest } from './types';
+import { ThemeManifest } from './model';
 
 export const PRESET_THEMES: Record<string, ThemeManifest> = {
   'vision-glass': {

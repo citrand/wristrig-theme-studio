@@ -1,7 +1,4 @@
-import JSZip from 'jszip';
-import { ThemeManifest } from '../types';
-
-export const STUDIO_VERSION = '0.1.0';
+export const STUDIO_VERSION = '0.2.0';
 
 /**
  * Default GitHub Releases API endpoint for zero-cost update checks.
@@ -32,11 +29,15 @@ export async function checkStudioUpdate(repo?: string): Promise<UpdateCheckResul
   const apiUrl = `https://api.github.com/repos/${targetRepo}/releases/latest`;
   try {
     const res = await fetch(apiUrl, { headers: { Accept: 'application/vnd.github+json' } });
+    if (res.status === 404) {
+      // No GitHub Release has been published yet: nothing newer exists, so this is not an error.
+      return { status: 'up-to-date', currentVersion: STUDIO_VERSION };
+    }
     if (!res.ok) {
       return {
         status: 'error',
         currentVersion: STUDIO_VERSION,
-        message: `No release published yet (HTTP ${res.status})`,
+        message: `Update check failed (HTTP ${res.status})`,
       };
     }
     const data = (await res.json()) as { tag_name?: string; html_url?: string };
@@ -69,24 +70,4 @@ export async function checkStudioUpdate(repo?: string): Promise<UpdateCheckResul
       message: err instanceof Error ? err.message : 'Network error',
     };
   }
-}
-
-/**
- * Package a WristRig theme into a catalog-ready `.zip` archive (`<id>/theme.json`).
- */
-export async function exportThemeZip(manifest: ThemeManifest): Promise<void> {
-  const zip = new JSZip();
-  const folderName = (manifest.id || 'my-theme').replace(/[^a-z0-9_-]/gi, '-').toLowerCase();
-  const folder = zip.folder(folderName);
-  folder?.file('theme.json', JSON.stringify(manifest, null, 2));
-
-  const blob = await zip.generateAsync({ type: 'blob' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${folderName}-v${manifest.version || '1.0.0'}.zip`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
