@@ -1,9 +1,13 @@
 name: Deploy WristRig Theme Studio
 
+# Requires GitHub Pages to be enabled once for this repository:
+#   Settings -> Pages -> Build and deployment -> Source: "GitHub Actions"
+# Without it, deploy-pages fails with "No artifacts named "github-pages" were found".
+
 on:
   push:
+    # Branch pushes only: the `github-pages` environment rejects tag refs by default.
     branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -11,22 +15,34 @@ permissions:
   pages: write
   id-token: write
 
+# Never cancel an in-flight Pages deployment; queue the newest one instead.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
-  build-and-deploy:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # Fails fast with a clear message when Pages is not enabled for the repository.
+      - uses: actions/configure-pages@v6
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: ./dist
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
